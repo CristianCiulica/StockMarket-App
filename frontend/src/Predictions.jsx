@@ -1,95 +1,59 @@
-import { useEffect, useState } from 'react'
-import './predictions.css'
+import { useState } from 'react'
+import forecasts from './forecast-demo.json'
+import { dateLabel, money, percent, trend } from './market'
 
-const horizons = [
-  ['short', 'Short term', '2 trading hours'],
-  ['medium', 'Medium term', 'Next session'],
-  ['long', 'Long term', 'One week'],
-]
-const messages = {
-  MARKET_CLOSED: 'The market is closed. Choose Historical demo to explore the latest training snapshot.',
-  FRESH_QUOTE_UNAVAILABLE: 'Waiting for a completed, current 5-minute quote.',
-  SAME_TIME_UNAVAILABLE_NEXT_SESSION: 'The market closes before that time on the target day.',
-  INCOMPLETE_HISTORY: 'There are too few consecutive quotes for this forecast.',
-}
-const formatTime = (iso) => new Date(iso).toLocaleString('en-US', {
-  timeZone: 'America/New_York', dateStyle: 'medium', timeStyle: 'short',
-})
-
-const percent = value => value == null ? '—' : (100 * value).toFixed(1) + '%'
-
-function DirectionScores({scores}) {
-  if (!scores) return null
-  return <details>
-    <summary>Historical direction · F1 {percent(scores.f1)}</summary>
-    <p>{scores.n} test forecasts · positive = price rose</p>
-    <dl>{Object.entries({
-      Accuracy: scores.accuracy, Precision: scores.precision, Recall: scores.recall,
-      Specificity: scores.specificity, 'F1 score': scores.f1,
-    }).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{percent(value)}</dd></div>)}</dl>
-    <small>True positives {scores.tp} · False positives {scores.fp}<br />
-      True negatives {scores.tn} · False negatives {scores.fn}</small>
-  </details>
-}
+const horizons = [['short', '2 ore'], ['medium', '1 ședință'], ['long', '1 săptămână']]
+const score = value => value == null ? '—' : percent(value).replace(/^\+/, '')
 
 export default function Predictions() {
   const [horizon, choose] = useState('medium')
-  const [mode, setMode] = useState('live')
   const [exposure, setExposure] = useState(1)
-  const [attempt, retry] = useState(0)
-  const [result, setResult] = useState(null)
-  const key = [horizon, mode, attempt].join('/')
-  useEffect(() => {
-    const controller = new AbortController()
-    async function load() {
-      try {
-        const response = await fetch('/api/v1/predictions/AAPL?' + new URLSearchParams({horizon, mode}),
-          { signal: controller.signal })
-        if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('Prediction service unavailable.')
-        const data = await response.json()
-        if (!response.ok) throw new Error(messages[data.detail?.code] || 'Prediction service unavailable.')
-        if (!controller.signal.aborted) setResult({key, data})
-      } catch (error) {
-        if (!controller.signal.aborted) setResult({key, error: error.message})
-      }
-    }
-    load()
-    return () => controller.abort()
-  }, [horizon, mode, key])
-  const active = result?.key === key ? result : null
-  const data = active?.data
-  return <main className="prediction-page">
-    <a href="/">← Stock Market App</a>
-    <h1>AI prediction</h1>
-    <p>Apple · AAPL · USD</p>
-    <div className="horizons" role="group" aria-label="Prediction horizon">
-      {horizons.map(([id, label, duration]) => <button key={id} type="button"
-        aria-pressed={id === horizon} onClick={() => choose(id)}>
-        {label}<small>{duration}</small></button>)}
-    </div>
-    <label>Data source <select value={mode} onChange={event => setMode(event.target.value)}>
-      <option value="live">Current market</option><option value="demo">Historical demo</option>
-    </select></label>
-    <label> Demo exposure <select value={exposure} onChange={event => setExposure(Number(event.target.value))}>
-      <option value={1}>Standard · 1×</option><option value={2}>Aggressive · 2×</option>
-    </select></label>
-    <p>Virtual capital $10,000 · Position if you buy ${(10000 * exposure).toLocaleString('en-US')} · Zero fees</p>
-    <section aria-live="polite">
-      {!active && <p>Loading estimates…</p>}
-      {active?.error && <p>{active.error} <button onClick={() => retry(attempt + 1)}>Retry</button></p>}
-      {data && <>
-        <p>{data.mode === 'demo' ? 'Historical reference' : 'Latest completed quote'} · ${data.entryPrice.toFixed(2)}</p>
-        <p>{formatTime(data.entryAt)} → {formatTime(data.targetAt)} (New York)</p>
-        <div className="forecast-cards">{data.estimates.map(row => <article key={row.model}>
-          <h2>{row.model}</h2><strong>{row.expectedReturnPct >= 0 ? '+' : ''}{row.expectedReturnPct.toFixed(3)}%</strong>
-          <p>Estimated exit · ${row.estimatedExitPrice.toFixed(2)}</p>
-          <p>Estimated P&amp;L if you buy · {(10000 * exposure * row.expectedReturnPct / 100).toLocaleString('en-US', {
-            style: 'currency', currency: 'USD', signDisplay: 'always',
-          })}</p>
-          <small>Historical mean error · {row.historicalMaePp.toFixed(2)} pp</small>
-          <DirectionScores scores={row.historicalDirection} />
-        </article>)}</div>
-      </>}
+  const [capital, setCapital] = useState('10000')
+  const data = forecasts[horizon]
+  const valid = Number(capital) > 0 && Number(capital) <= 1_000_000
+
+  return <div className="stack">
+    <header className="tight"><h1>Predicții AI</h1><p className="muted">Compară estimările pe Apple (AAPL) folosind o referință istorică.</p></header>
+    <section className="group" aria-label="Setările predicției">
+      <div className="segments prediction-period" role="group" aria-label="Intervalul predicției">
+        {horizons.map(([key, label]) => <button key={key} type="button" aria-pressed={key === horizon} onClick={() => choose(key)}>{label}</button>)}
+      </div>
+      <p className="muted small">{dateLabel(data.entryAt)} → {dateLabel(data.targetAt)} · New York</p>
+      <div className="card group">
+        <p>Preț de referință <b className="numeric">{money(Math.round(data.entryPrice * 100))}</b></p>
+        <div className="market-controls">
+          <label>Capital virtual (USD)<input className="control numeric" type="number" min="1" max="1000000" step="1" value={capital}
+            onChange={event => setCapital(event.target.value)} aria-invalid={!valid} /></label>
+          <label>Expunere<select className="control" value={exposure} onChange={event => setExposure(Number(event.target.value))}>
+            <option value="1">Standard · 1×</option><option value="2">Agresiv · 2×</option>
+          </select></label>
+        </div>
+        {!valid && <p role="status">Introdu o sumă între 1 și 1.000.000 USD.</p>}
+      </div>
     </section>
-  </main>
+    <section className="group" aria-labelledby="estimates-title">
+      <h2 id="estimates-title">Estimările modelelor</h2>
+      <div className="forecast-grid">
+        {data.estimates.map(row => {
+          const direction = row.historicalDirection
+          return <article className="card group" key={row.model}>
+            <div className="tight"><h2>{row.model}</h2><b className={'price numeric ' + trend(row.expectedReturnPct)}>{percent(row.expectedReturnPct / 100)}</b></div>
+            <ul className="rows numeric">
+              <li className="row"><span>Preț estimat</span><b>{money(Math.round(row.estimatedExitPrice * 100))}</b></li>
+              <li className="row"><span>Rezultat estimat</span><b className={trend(row.expectedReturnPct)}>{valid ? money(Math.round(Number(capital) * exposure * row.expectedReturnPct)) : '—'}</b></li>
+              <li className="row"><span>Eroare istorică</span><span>{row.historicalMaePp.toLocaleString('ro', { maximumFractionDigits: 3 })} pp</span></li>
+            </ul>
+            {direction && <details>
+              <summary>Evaluarea direcției</summary>
+              <p className="small muted">{direction.n} exemple. Clasa pozitivă înseamnă creștere.</p>
+              <dl className="metric-list numeric">{Object.entries({
+                'Acuratețe': direction.accuracy, 'Precizie': direction.precision, 'Sensibilitate': direction.recall,
+                'Specificitate': direction.specificity, 'Scor F1': direction.f1,
+              }).map(([label, value]) => <div key={label} className="row"><dt>{label}</dt><dd>{score(value)}</dd></div>)}</dl>
+            </details>}
+          </article>
+        })}
+      </div>
+    </section>
+  </div>
 }
