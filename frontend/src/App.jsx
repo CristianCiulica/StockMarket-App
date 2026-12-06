@@ -163,6 +163,7 @@ function App() {
                         </button>
                     </div>
                     <footer className="auth-footer">
+                        <a style={{color: "inherit"}} href="/predictions">AI prediction</a>
                         <button type="button" onClick={() => setFormNotice('Terms and conditions are not available yet.')}>Terms &amp; Conditions</button>
                         <span aria-hidden="true">·</span>
                         <button type="button" onClick={() => setFormNotice('The privacy policy is not available yet.')}>Privacy</button>
