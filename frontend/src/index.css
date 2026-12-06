@@ -70,7 +70,6 @@ button:disabled { opacity: .55; cursor: default; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; min-height: 44px; }
 .row > :last-child { text-align: right; }
 .notice { padding: 12px 16px; background: var(--input); border-radius: 12px; }
-.skeleton { height: 96px; border-radius: 20px; background: var(--input); }
 @media (max-width: 600px) {
   .card { padding: 16px; }
   .stack { gap: 40px; }
