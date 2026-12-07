@@ -7,16 +7,21 @@ import Portfolio from './features/Portfolio'
 import Activity from './features/Activity'
 import Profile from './features/Profile'
 import Predictions from './Predictions'
+import PageHeader from './PageHeader'
+import MobileNav from './MobileNav'
 import './App.css'
 
+const appName = 'Stocks'
+const stockArtwork = import.meta.glob('./assets/stocks/*-hero.jpg', { eager: true, import: 'default' })
+
 const navigation = [
-  ['piata', 'Piață'], ['portofoliu', 'Portofoliu'], ['activitate', 'Activitate'],
-  ['predictii', 'Predicții AI'], ['cont', 'Cont'],
+  ['market', 'Explore'], ['portfolio', 'Portfolio'], ['predictions', 'AI Forecasts'],
+  ['activity', 'Activity'], ['account', 'Account'],
 ]
 
 function currentRoute() {
   const path = location.hash.slice(1) || location.pathname
-  if (path === '/predictions' || path === '/') return path === '/' ? 'piata' : 'predictii'
+  if (path === '/predictions' || path === '/') return path === '/' ? 'market' : 'predictions'
   return path.replace(/^\//, '')
 }
 
@@ -25,8 +30,9 @@ export default function App() {
   const [demo, update] = useState(loadDemo)
   const main = useRef(null)
   const [section, symbol] = route.split('/')
-  const stock = section === 'actiuni' ? findStock(symbol) : null
-  const active = stock ? 'piata' : section
+  const stock = section === 'stocks' ? findStock(symbol) : null
+  const artwork = stock && stockArtwork[`./assets/stocks/${stock.symbol}-hero.jpg`]
+  const active = stock ? 'market' : section
 
   useEffect(() => {
     function navigate() {
@@ -41,31 +47,34 @@ export default function App() {
 
   useEffect(() => saveDemo(demo), [demo])
   useEffect(() => {
-    const title = stock?.name ?? navigation.find(([key]) => key === active)?.[1] ?? 'Pagină indisponibilă'
-    document.title = title + ' · StockMarket'
+    const title = active === 'market' && !stock ? appName : stock?.name ?? navigation.find(([key]) => key === active)?.[1] ?? 'Page unavailable'
+    document.title = title === appName ? appName : title + ' · ' + appName
   }, [active, stock])
 
   let page
   if (stock) page = <Stock key={stock.symbol} stock={stock} demo={demo} update={update} />
-  else if (route === 'piata') page = <Market watchlist={demo.watchlist} />
-  else if (route === 'portofoliu') page = <Portfolio demo={demo} />
-  else if (route === 'activitate') page = <Activity trades={demo.trades} />
-  else if (route === 'predictii') page = <Predictions />
-  else if (route === 'cont') page = <Profile profile={demo.profile} update={update} />
-  else page = <div className="group"><h1>Pagina nu există</h1><a className="secondary" href="#/piata">Înapoi în Piață</a></div>
+  else if (route === 'market') page = <Market watchlist={demo.watchlist} recent={demo.recentSearches ?? []} update={update} />
+  else if (route === 'portfolio') page = <Portfolio demo={demo} />
+  else if (route === 'activity') page = <Activity trades={demo.trades} />
+  else if (route === 'predictions') page = <Predictions />
+  else if (route === 'account') page = <Profile demo={demo} update={update} />
+  else page = <PageHeader title="Page not found" description="Choose a page from the navigation to continue." />
 
   return <>
-    <a className="skip" href="#continut" onClick={event => { event.preventDefault(); main.current?.focus(); main.current?.scrollIntoView() }}>Sari la conținut</a>
+    <a className="skip" href="#content" onClick={event => { event.preventDefault(); main.current?.focus(); main.current?.scrollIntoView() }}>Skip to content</a>
     <header className="topbar">
       <div className="container topbar-inner">
-        <a className="brand" href="#/piata">StockMarket</a>
-        <nav aria-label="Navigare principală">{navigation.map(([key, label]) =>
+        <a className="brand" href="#/market">{appName}</a>
+        <nav aria-label="Main navigation">{navigation.map(([key, label]) =>
           <a key={key} href={'#/' + key} aria-current={active === key ? 'page' : undefined}>{label}</a>)}</nav>
       </div>
     </header>
-    <main className="container content" id="continut" tabIndex={-1} ref={main}>
+    <main className={artwork ? 'container content stock-with-art' : 'container content'}
+      data-stock-artwork={artwork ? stock.symbol : undefined}
+      style={artwork ? { '--stock-artwork': `url("${artwork}")` } : undefined} id="content" tabIndex={-1} ref={main}>
       {page}
     </main>
-    <footer className="container site-footer small muted">Cont demo · Date de exemplu și predicții istorice</footer>
+    <footer className="container site-footer small muted">Demo account · Sample prices and historical forecasts</footer>
+    <MobileNav navigation={navigation} active={active} />
   </>
 }

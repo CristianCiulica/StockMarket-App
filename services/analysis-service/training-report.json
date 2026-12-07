@@ -1,0 +1,11 @@
+{
+  "version": "stocks-commentary-v2",
+  "parameters": 49330,
+  "seed": 7,
+  "trainExamples": 3612,
+  "validationContexts": 38,
+  "testContexts": 38,
+  "validationMatchRate": 1.0,
+  "testMatchRate": 1.0,
+  "seconds": 5.5
+}

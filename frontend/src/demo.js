@@ -1,6 +1,6 @@
 import { priceOf } from './market'
 
-export const initialDemo = { cash: 1_000_000, positions: {}, trades: [], watchlist: [], profile: null }
+export const initialDemo = { cash: 1_000_000, positions: {}, trades: [], watchlist: [], recentSearches: [], profile: null }
 const key = 'stockmarket-demo-v1'
 
 export function loadDemo() {
